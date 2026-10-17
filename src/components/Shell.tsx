@@ -14,6 +14,7 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/admin/classes", label: "Classes & Sections" },
     { href: "/admin/assignments", label: "Subjects & Teachers" },
     { href: "/admin/timetable", label: "Timetable" },
+    { href: "/admin/documents", label: "Documents (PDF)" },
     { href: "/admin/fees", label: "Fees" },
     { href: "/admin/announcements", label: "Announcements" },
     { href: "/admin/reset-password", label: "Reset Password" },
