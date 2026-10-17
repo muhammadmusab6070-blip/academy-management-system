@@ -9,6 +9,7 @@ import type { Role } from "@/lib/mock-data";
 const NAV: Record<Role, { href: string; label: string }[]> = {
   admin: [
     { href: "/admin", label: "Dashboard" },
+    { href: "/admin/admissions", label: "Admissions" },
     { href: "/admin/students", label: "Students" },
     { href: "/admin/teachers", label: "Teachers" },
     { href: "/admin/classes", label: "Classes & Sections" },
