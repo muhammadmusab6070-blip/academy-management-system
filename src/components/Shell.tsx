@@ -16,12 +16,15 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/admin/timetable", label: "Timetable" },
     { href: "/admin/fees", label: "Fees" },
     { href: "/admin/announcements", label: "Announcements" },
+    { href: "/admin/reset-password", label: "Reset Password" },
+    { href: "/admin/account", label: "My Password" },
   ],
   teacher: [
     { href: "/teacher", label: "Dashboard" },
     { href: "/teacher/attendance", label: "Attendance" },
     { href: "/teacher/marks", label: "Marks Entry" },
     { href: "/teacher/timetable", label: "My Timetable" },
+    { href: "/teacher/account", label: "My Password" },
   ],
   student: [
     { href: "/student", label: "Dashboard" },
@@ -29,6 +32,7 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/student/attendance", label: "Attendance" },
     { href: "/student/results", label: "Results" },
     { href: "/student/fees", label: "Fees" },
+    { href: "/student/account", label: "My Password" },
   ],
 };
 
@@ -61,7 +65,7 @@ export default function Shell({ role, children }: { role: Role; children: ReactN
         </header>
 
         <aside
-            className={`fixed inset-y-0 left-0 z-30 w-64 transform border-r border-slate-200 bg-white transition-transform lg:translate-x-0 ${
+            className={`fixed inset-y-0 left-0 z-30 w-64 transform overflow-y-auto border-r border-slate-200 bg-white transition-transform lg:translate-x-0 ${
                 open ? "translate-x-0" : "-translate-x-full"
             }`}
         >
@@ -69,7 +73,7 @@ export default function Shell({ role, children }: { role: Role; children: ReactN
             <p className="text-xs font-medium uppercase tracking-widest text-indigo-600">Hameed Academy</p>
             <p className="mt-1 text-lg font-semibold">{TITLES[role]}</p>
           </div>
-          <nav className="space-y-1 p-3">
+          <nav className="space-y-1 p-3 pb-20">
             {nav.map((n) => (
                 <Link
                     key={n.href}
@@ -83,7 +87,7 @@ export default function Shell({ role, children }: { role: Role; children: ReactN
                 </Link>
             ))}
           </nav>
-          <div className="absolute inset-x-0 bottom-0 border-t border-slate-200 p-3">
+          <div className="fixed bottom-0 left-0 w-64 border-t border-slate-200 bg-white p-3">
             <button
                 onClick={async () => {
                   await logout();
