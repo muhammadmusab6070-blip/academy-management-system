@@ -1,112 +1,133 @@
 "use client";
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { Badge, Card, PageHeader, StatCard, Table, Td } from "@/components/ui";
-import { rs } from "@/lib/mock-data";
+import { Card, PageHeader, StatCard } from "@/components/ui";
 
-interface SectionRow {
-    id: string;
-    className: string;
-    section: string;
-    kind: string;
-    students: number;
-}
-interface Ann {
-    id: string;
-    title: string;
-    body: string;
-    date: string;
+const rs = (n: number) => `Rs ${Math.round(n).toLocaleString()}`;
+
+async function count(table: string, filter?: (q: any) => any) {
+    let q: any = supabase.from(table).select("id", { count: "exact", head: true });
+    if (filter) q = filter(q);
+    const { count: c } = await q;
+    return c ?? 0;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const one = (x: any) => (Array.isArray(x) ? x[0] : x);
+async function fetchDashboard() {
+    const now = new Date();
+    const today = now.toLocaleDateString("en-CA");
+    const first = new Date(now.getFullYear(), now.getMonth(), 1).toLocaleDateString("en-CA");
+    const next = new Date(now.getFullYear(), now.getMonth() + 1, 1).toLocaleDateString("en-CA");
+
+    const [students, teachers, pending, pay, open, att, ann, pend] = await Promise.all([
+        count("students"),
+        count("teachers"),
+        count("admission_applications", (q) => q.eq("status", "pending")),
+        supabase.from("payments").select("amount").gte("paid_on", first).lt("paid_on", next),
+        supabase.from("fee_vouchers").select("id, total_amount, discount").in("status", ["unpaid", "partial"]),
+        supabase.from("attendance").select("status").eq("date", today),
+        supabase.from("announcements").select("id, title, audience, created_at").order("created_at", { ascending: false }).limit(5),
+        supabase
+            .from("admission_applications")
+            .select("id, student_name, applying_for, created_at")
+            .eq("status", "pending")
+            .order("created_at", { ascending: false })
+            .limit(5),
+    ]);
+
+    const collected = (pay.data ?? []).reduce((s: number, p: any) => s + Number(p.amount), 0);
+
+    const openRows = open.data ?? [];
+    let outstanding = openRows.reduce((s: number, v: any) => s + Number(v.total_amount) - Number(v.discount), 0);
+    if (openRows.length > 0) {
+        const { data: paid } = await supabase
+            .from("payments")
+            .select("amount")
+            .in("voucher_id", openRows.map((v: any) => v.id));
+        outstanding -= (paid ?? []).reduce((s: number, p: any) => s + Number(p.amount), 0);
+    }
+
+    const attRows = att.data ?? [];
+    const here = attRows.filter((a: any) => a.status === "present" || a.status === "late").length;
+    const attPct = attRows.length > 0 ? (here / attRows.length) * 100 : null;
+
+    return {
+        students,
+        teachers,
+        pending,
+        collected,
+        outstanding: Math.max(0, outstanding),
+        openCount: openRows.length,
+        attPct,
+        attMarked: attRows.length,
+        announcements: ann.data ?? [],
+        pendingList: pend.data ?? [],
+    };
+}
 
 export default function AdminDashboard() {
-    const [students, setStudents] = useState(0);
-    const [teachers, setTeachers] = useState(0);
-    const [collected, setCollected] = useState(0);
-    const [pending, setPending] = useState(0);
-    const [sections, setSections] = useState<SectionRow[]>([]);
-    const [anns, setAnns] = useState<Ann[]>([]);
-    const [error, setError] = useState("");
+    const [d, setD] = useState<Awaited<ReturnType<typeof fetchDashboard>> | null>(null);
 
     useEffect(() => {
-        Promise.all([
-            supabase.from("students").select("*", { count: "exact", head: true }),
-            supabase.from("teachers").select("*", { count: "exact", head: true }),
-            supabase.from("fee_vouchers").select("total_amount, discount"),
-            supabase.from("payments").select("amount"),
-            supabase.from("sections").select("id, name, classes(name, kind), enrollments(count)"),
-            supabase.from("announcements").select("id, title, body, created_at").order("created_at", { ascending: false }).limit(3),
-        ]).then(([st, te, vo, pa, se, an]) => {
-            const failed = [st, te, vo, pa, se, an].find((r) => r.error);
-            if (failed?.error) setError(failed.error.message);
-
-            setStudents(st.count ?? 0);
-            setTeachers(te.count ?? 0);
-
-            const billed = (vo.data ?? []).reduce((s, v) => s + Number(v.total_amount) - Number(v.discount ?? 0), 0);
-            const paid = (pa.data ?? []).reduce((s, p) => s + Number(p.amount), 0);
-            setCollected(paid);
-            setPending(Math.max(billed - paid, 0));
-
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            setSections(((se.data ?? []) as any[]).map((s) => ({
-                id: s.id,
-                className: one(s.classes)?.name ?? "",
-                section: s.name,
-                kind: one(s.classes)?.kind ?? "school",
-                students: one(s.enrollments)?.count ?? 0,
-            })));
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            setAnns(((an.data ?? []) as any[]).map((a) => ({
-                id: a.id,
-                title: a.title,
-                body: a.body,
-                date: String(a.created_at).slice(0, 10),
-            })));
-        });
+        fetchDashboard().then(setD);
     }, []);
+
+    if (!d) return <p className="text-sm text-slate-500">Loading dashboard…</p>;
+
+    const monthName = new Date().toLocaleDateString(undefined, { month: "long" });
 
     return (
         <>
-            <PageHeader title="Admin Dashboard" subtitle="Overview of the institution" />
-            {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <StatCard label="Total students" value={students} />
-                <StatCard label="Teachers" value={teachers} />
-                <StatCard label="Fees collected" value={rs(collected)} hint="All time" />
-                <StatCard label="Fees pending" value={rs(pending)} hint="Billed minus collected" />
+            <PageHeader title="Dashboard" subtitle="School overview" />
+
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <StatCard label="Students" value={d.students} />
+                <StatCard label="Teachers" value={d.teachers} />
+                <Link href="/admin/admissions" className="block">
+                    <StatCard label="Pending admissions" value={d.pending} hint={d.pending > 0 ? "Click to review" : "Nothing waiting"} />
+                </Link>
+                <StatCard label={`Collected in ${monthName}`} value={rs(d.collected)} />
+                <StatCard label="Outstanding fees" value={rs(d.outstanding)} hint={`${d.openCount} open voucher(s)`} />
+                <StatCard
+                    label="Attendance today"
+                    value={d.attPct === null ? "—" : `${d.attPct.toFixed(0)}%`}
+                    hint={d.attPct === null ? "No attendance marked yet" : `${d.attMarked} records marked`}
+                />
             </div>
 
-            <div className="mt-6 grid gap-6 xl:grid-cols-2">
-                <Card title="Classes & sections">
-                    <Table head={["Class", "Section", "Type", "Strength"]}>
-                        {sections.map((c) => (
-                            <tr key={c.id}>
-                                <Td>{c.className}</Td>
-                                <Td>{c.section}</Td>
-                                <Td>
-                                    <Badge tone={c.kind === "school" ? "blue" : "amber"}>{c.kind}</Badge>
-                                </Td>
-                                <Td>{c.students}</Td>
-                            </tr>
-                        ))}
-                    </Table>
-                    {sections.length === 0 && <p className="py-4 text-sm text-slate-400">No sections yet.</p>}
+            <div className="mt-6 grid gap-4 lg:grid-cols-2">
+                <Card title="Pending admissions">
+                    {d.pendingList.length === 0 ? (
+                        <p className="text-sm text-slate-400">None</p>
+                    ) : (
+                        <ul className="space-y-2">
+                            {d.pendingList.map((a: any) => (
+                                <li key={a.id} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                                    <span className="font-medium">{a.student_name}</span>
+                                    <span className="text-slate-500">
+                    {a.applying_for} · {new Date(a.created_at).toLocaleDateString()}
+                  </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </Card>
+
                 <Card title="Latest announcements">
-                    {anns.length === 0 && <p className="text-sm text-slate-400">No announcements yet.</p>}
-                    <ul className="space-y-4">
-                        {anns.map((a) => (
-                            <li key={a.id}>
-                                <p className="text-sm font-medium text-slate-900">{a.title}</p>
-                                <p className="text-sm text-slate-500">{a.body}</p>
-                                <p className="mt-1 text-xs text-slate-400">{a.date}</p>
-                            </li>
-                        ))}
-                    </ul>
+                    {d.announcements.length === 0 ? (
+                        <p className="text-sm text-slate-400">None</p>
+                    ) : (
+                        <ul className="space-y-2">
+                            {d.announcements.map((a: any) => (
+                                <li key={a.id} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                                    <span className="font-medium">{a.title}</span>
+                                    <span className="text-xs capitalize text-slate-500">{a.audience}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </Card>
             </div>
         </>

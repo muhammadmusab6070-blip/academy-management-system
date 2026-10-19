@@ -1,17 +1,56 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+@theme inline {
+  --font-sans: var(--font-public), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-bricolage), var(--font-public), ui-sans-serif, system-ui, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+@theme {
+  /* brand: chalkboard green (replaces Tailwind indigo everywhere) */
+  --color-indigo-50: #eef5f2;
+  --color-indigo-100: #d9e8e2;
+  --color-indigo-200: #b4d1c6;
+  --color-indigo-300: #86b2a2;
+  --color-indigo-400: #55907c;
+  --color-indigo-500: #2f7260;
+  --color-indigo-600: #1f5a4a;
+  --color-indigo-700: #194a3d;
+  --color-indigo-800: #143b31;
+  --color-indigo-900: #0f2e26;
+  --color-indigo-950: #0a211b;
+
+  /* neutrals with a faint green cast (replaces Tailwind slate) */
+  --color-slate-50: #f5f7f6;
+  --color-slate-100: #ebefed;
+  --color-slate-200: #dce3e0;
+  --color-slate-300: #c3cdc9;
+  --color-slate-400: #93a19b;
+  --color-slate-500: #6b7b74;
+  --color-slate-600: #526159;
+  --color-slate-700: #3e4a44;
+  --color-slate-800: #28312d;
+  --color-slate-900: #171e1b;
+  --color-slate-950: #0d1210;
+
+  /* the one accent: marigold */
+  --color-marigold-400: #f0b445;
+  --color-marigold-500: #e7a027;
+  --color-marigold-600: #c98512;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--color-slate-50);
+  color: var(--color-slate-900);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-indigo-500);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
